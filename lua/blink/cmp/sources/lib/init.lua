@@ -60,7 +60,8 @@ function sources.get_enabled_provider_ids(mode)
     local providers = config.sources.default
     if type(providers) == 'function' then providers = providers() end
     -- Auto-enable `cmdline` source for command-line window
-    if mode == 'cmdwin' then table.insert(providers, 'cmdline') end
+    -- Copy the list to avoid mutating `config.sources.default`
+    if mode == 'cmdwin' then providers = vim.list_extend(vim.list_slice(providers), { 'cmdline' }) end
 
     return lib.list.dedup(providers)
   end
