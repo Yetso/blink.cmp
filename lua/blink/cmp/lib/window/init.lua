@@ -4,6 +4,16 @@
 local nvim = require('blink.lib.nvim')
 local utils = require('blink.cmp.lib.window.utils')
 
+-- TODO: nvim_win_set_width/height are deprecated in nvim-0.13. Use nvim_win_resize directly when we drop nvim 0.12
+--- @param winnr integer
+--- @param width integer -1 to keep the current width
+--- @param height integer -1 to keep the current height
+local function win_resize(winnr, width, height)
+  if vim.api.nvim_win_resize then return vim.api.nvim_win_resize(winnr, width, height, {}) end
+  if width ~= -1 then nvim.win_set_width(winnr, width) end
+  if height ~= -1 then nvim.win_set_height(winnr, height) end
+end
+
 --- @class blink.cmp.WindowOptions
 --- @field min_width? integer
 --- @field max_width? integer
@@ -177,11 +187,11 @@ function win:update_size()
   local width = self:get_content_width()
   if config.max_width then width = math.min(width, config.max_width) end
   if config.min_width then width = math.max(width, config.min_width) end
-  nvim.win_set_width(winnr, width)
+  win_resize(winnr, width, -1)
 
   -- set height to current line count, bounded by max
   local height = math.min(self:get_content_height(), config.max_height)
-  nvim.win_set_height(winnr, height)
+  win_resize(winnr, -1, height)
 end
 
 --- TODO: fix nvim_win_text_height
@@ -324,7 +334,7 @@ function win:set_height(height)
   local winnr = self:get_win()
   assert(winnr ~= nil, 'Window must be open to set height')
 
-  nvim.win_set_height(winnr, height)
+  win_resize(winnr, -1, height)
 
   if self.scrollbar then self.scrollbar:update(winnr) end
   self:redraw_if_needed()
@@ -334,7 +344,7 @@ function win:set_width(width)
   local winnr = self:get_win()
   assert(winnr ~= nil, 'Window must be open to set width')
 
-  nvim.win_set_width(winnr, width)
+  win_resize(winnr, width, -1)
 
   if self.scrollbar then self.scrollbar:update(winnr) end
   self:redraw_if_needed()
