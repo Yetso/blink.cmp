@@ -3,6 +3,8 @@ local task = require('blink.lib.task')
 local cache = require('blink.cmp.sources.lsp.cache')
 
 local CompletionTriggerKind = vim.lsp.protocol.CompletionTriggerKind
+-- `ApplyKind` is only defined on Neovim 0.13+
+local ApplyKindMerge = vim.lsp.protocol.ApplyKind and vim.lsp.protocol.ApplyKind.Merge or 2
 ---@type table<string, boolean>
 local known_defaults = {
   commitCharacters = true,
@@ -52,6 +54,7 @@ end
 local function process_response(context, client, res)
   local items = res.items or res
   local default_edit_range = res.itemDefaults and res.itemDefaults.editRange
+  local apply_kind = res.applyKind or {}
   for _, item in ipairs(items) do
     ---@cast item blink.cmp.CompletionItem
     item.client_id = client.id
@@ -71,7 +74,17 @@ local function process_response(context, client, res)
 
     -- set defaults
     for key, value in pairs(res.itemDefaults or {}) do
-      if known_defaults[key] then item[key] = item[key] or value end
+      if known_defaults[key] then
+        if item[key] == nil then
+          item[key] = value
+        elseif apply_kind[key] == ApplyKindMerge then
+          if key == 'commitCharacters' then
+            item.commitCharacters = lib.list.dedup(vim.list_extend(item.commitCharacters, value))
+          elseif key == 'data' and type(value) == 'table' and type(item.data) == 'table' then
+            item.data = vim.tbl_extend('force', value, item.data)
+          end
+        end
+      end
     end
 
     if default_edit_range and item.textEdit == nil then
