@@ -75,7 +75,7 @@ local function process_response(context, client, res)
     -- set defaults
     for key, value in pairs(res.itemDefaults or {}) do
       if known_defaults[key] then
-        if item[key] == nil then
+        if item[key] == nil or item[key] == vim.NIL then
           item[key] = value
         elseif apply_kind[key] == ApplyKindMerge then
           if key == 'commitCharacters' then
