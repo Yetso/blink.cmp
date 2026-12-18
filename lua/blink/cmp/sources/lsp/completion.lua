@@ -53,8 +53,10 @@ end
 --- @return blink.cmp.CompletionResponse
 local function process_response(context, client, res)
   local items = res.items or res
-  local default_edit_range = res.itemDefaults and res.itemDefaults.editRange
-  local apply_kind = res.applyKind or {}
+  -- `null` fields are decoded as `vim.NIL`
+  local item_defaults = type(res.itemDefaults) == 'table' and res.itemDefaults or {}
+  local default_edit_range = type(item_defaults.editRange) == 'table' and item_defaults.editRange or nil
+  local apply_kind = type(res.applyKind) == 'table' and res.applyKind or {}
   for _, item in ipairs(items) do
     ---@cast item blink.cmp.CompletionItem
     item.client_id = client.id
@@ -73,12 +75,12 @@ local function process_response(context, client, res)
     end
 
     -- set defaults
-    for key, value in pairs(res.itemDefaults or {}) do
-      if known_defaults[key] then
+    for key, value in pairs(item_defaults) do
+      if known_defaults[key] and value ~= vim.NIL then
         if item[key] == nil or item[key] == vim.NIL then
           item[key] = value
         elseif apply_kind[key] == ApplyKindMerge then
-          if key == 'commitCharacters' then
+          if key == 'commitCharacters' and type(value) == 'table' and type(item.commitCharacters) == 'table' then
             item.commitCharacters = lib.list.dedup(vim.list_extend(item.commitCharacters, value))
           elseif key == 'data' and type(value) == 'table' and type(item.data) == 'table' then
             item.data = vim.tbl_extend('force', value, item.data)
@@ -97,7 +99,7 @@ local function process_response(context, client, res)
         } --[[@as lsp.InsertReplaceEdit]]
       else
         item.textEdit = {
-          range = res.itemDefaults.editRange,
+          range = default_edit_range,
           newText = new_text,
         } --[[@as lsp.TextEdit]]
       end
